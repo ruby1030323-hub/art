@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>磁力星塵 - 響應式互動藝術</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
+
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: black;
+            /* 關鍵 CSS：禁止手機上的預設觸控行為（如縮放、滾動），讓 p5.js 接管 */
+            touch-action: none; 
+        }
+        canvas {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+
+    <script>
+        let particles = [];
+        // 設定粒子密度：數值越大，粒子越稀疏 (螢幕面積 / 密度 = 粒子數)
+        const DENSITY = 9000; 
+
+        function setup() {
+            createCanvas(windowWidth, windowHeight);
+            colorMode(HSB, 360, 100, 100, 100);
+            
+            // 根據螢幕大小產生粒子
+            initParticles();
+        }
+
+        function draw() {
+            background(0, 0, 0, 10); 
+            
+            for (let p of particles) {
+                p.update();
+                p.show();
+                p.interact();
+            }
+        }
+
+        // --- 響應式核心：當視窗改變大小時 ---
+        function windowResized() {
+            resizeCanvas(windowWidth, windowHeight);
+            // 重新計算並初始化粒子，確保密度在不同裝置上看起來一致
+            initParticles();
+        }
+
+        // --- 手機優化：防止觸控滑動時畫面捲動 ---
+        function touchMoved() {
+            return false;
+        }
+
+        // 初始化粒子函式
+        function initParticles() {
+            particles = []; // 清空舊粒子
+            
+            // 根據螢幕面積計算適合的粒子數量
+            // 手機上數量會變少(效能好)，大螢幕數量變多(視覺好)
+            let particleCount = floor((width * height) / DENSITY);
+            
+            // 限制最少 50 顆，最多 300 顆
+            particleCount = constrain(particleCount, 50, 300);
+
+            for (let i = 0; i < particleCount; i++) {
+                particles.push(new Particle());
+            }
+        }
+
+        class Particle {
+            constructor() {
+                this.pos = createVector(random(width), random(height));
+                this.vel = p5.Vector.random2D().mult(random(0.5, 2));
+                this.acc = createVector(0, 0);
+                this.size = random(2, 6); // 手機上可以考慮稍微大一點，這裡維持原樣
+                this.baseHue = random(160, 260); 
+            }
+
+            update() {
+                this.vel.add(this.acc);
+                this.vel.limit(8);
+                this.pos.add(this.vel);
+                this.acc.mult(0);
+                
+                if (this.pos.x > width) this.pos.x = 0;
+                if (this.pos.x < 0) this.pos.x = width;
+                if (this.pos.y > height) this.pos.y = 0;
+                if (this.pos.y < 0) this.pos.y = height;
+            }
+            
+            interact() {
+                // p5.js 會自動將觸控位置映射到 mouseX, mouseY
+                let mouse = createVector(mouseX, mouseY);
+                let dir = p5.Vector.sub(mouse, this.pos);
+                let d = dir.mag();
+                
+                // 響應式互動範圍：根據螢幕寬度調整吸力範圍
+                // 手機螢幕小，範圍縮小一點；電腦螢幕大，範圍大一點
+                let interactRadius = width < 600 ? 120 : 200;
+
+                if (d < interactRadius) {
+                    dir.normalize();
+                    
+                    if (mouseIsPressed) {
+                        dir.mult(-0.8);
+                    } else {
+                        dir.mult(0.2); 
+                    }
+                    
+                    this.acc.add(dir);
+                    
+                    fill(this.baseHue + 100, 80, 100);
+                    stroke(this.baseHue + 100, 80, 100);
+                    line(this.pos.x, this.pos.y, mouseX, mouseY);
+                }
+            }
+
+            show() {
+                noStroke();
+                let speed = this.vel.mag();
+                fill(this.baseHue, 80, 50 + speed * 10);
+                ellipse(this.pos.x, this.pos.y, this.size);
+            }
+        }
+    </script>
+</body>
+</html>
